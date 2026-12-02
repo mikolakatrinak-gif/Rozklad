@@ -1,0 +1,389 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+      - name: Write project files
+        run: |
+          mkdir -p .
+          cat > settings.gradle <<'EOF_FILE'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = 'Rozklad'
+          include ':app'
+          EOF_FILE
+          mkdir -p .
+          cat > build.gradle <<'EOF_FILE'
+          plugins {
+              id 'com.android.application' version '8.2.2' apply false
+          }
+          EOF_FILE
+          mkdir -p .
+          cat > gradle.properties <<'EOF_FILE'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          EOF_FILE
+          mkdir -p app
+          cat > app/build.gradle <<'EOF_FILE'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.rozklad.app'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.rozklad.app'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF_FILE
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="Розклад"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <receiver android:name=".RozkladWidget" android:exported="true" android:label="Розклад">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                      </intent-filter>
+                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
+                  </receiver>
+              </application>
+          </manifest>
+          EOF_FILE
+          mkdir -p app/src/main/res/xml
+          cat > app/src/main/res/xml/widget_info.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="110dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="2"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/widget"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen" />
+          EOF_FILE
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/widget_bg.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <gradient android:angle="315" android:startColor="#C98A2B" android:endColor="#7A4A12" />
+              <corners android:radius="26dp" />
+          </shape>
+          EOF_FILE
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/panel_bg.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#2BFFFFFF" />
+              <corners android:radius="18dp" />
+          </shape>
+          EOF_FILE
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/icon_bg.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#33FFFFFF" />
+              <corners android:radius="14dp" />
+          </shape>
+          EOF_FILE
+          mkdir -p app/src/main/res/layout
+          cat > app/src/main/res/layout/widget.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="horizontal"
+              android:padding="12dp"
+              android:background="@drawable/widget_bg">
+              <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.2" android:orientation="vertical">
+                  <TextView android:id="@+id/hdr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textStyle="bold" android:textColor="#FFE9C2" />
+                  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="6dp">
+                      <TextView android:id="@+id/ic" android:layout_width="40dp" android:layout_height="40dp" android:gravity="center" android:textSize="22sp" android:background="@drawable/icon_bg" />
+                      <TextView android:id="@+id/nm" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="8dp" android:textSize="15sp" android:textStyle="bold" android:textColor="#FFFFFF" android:maxLines="2" />
+                  </LinearLayout>
+                  <TextView android:id="@+id/tm" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textSize="22sp" android:textStyle="bold" android:textColor="#FFFFFF" android:maxLines="1" />
+                  <TextView android:id="@+id/dy" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:textColor="#FFD978" />
+              </LinearLayout>
+              <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginLeft="8dp" android:padding="10dp" android:orientation="vertical" android:background="@drawable/panel_bg">
+                  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ДАЛЬШЕ" android:textSize="11sp" android:textStyle="bold" android:textColor="#FFE9C2" />
+                  <TextView android:id="@+id/r1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:layout_marginTop="6dp" />
+                  <TextView android:id="@+id/r1t" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFE9C2" android:maxLines="1" android:ellipsize="end" />
+                  <TextView android:id="@+id/r2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:layout_marginTop="6dp" />
+                  <TextView android:id="@+id/r2t" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFE9C2" android:maxLines="1" android:ellipsize="end" />
+                  <TextView android:id="@+id/r3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:layout_marginTop="6dp" />
+                  <TextView android:id="@+id/r3t" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFE9C2" android:maxLines="1" android:ellipsize="end" />
+              </LinearLayout>
+          </LinearLayout>
+          EOF_FILE
+          mkdir -p app/src/main/java/com/rozklad/app
+          cat > app/src/main/java/com/rozklad/app/Schedule.java <<'EOF_FILE'
+          package com.rozklad.app;
+
+          import java.util.ArrayList;
+          import java.util.Calendar;
+          import java.util.List;
+          import java.util.Locale;
+
+          public class Schedule {
+              // Початок і кінець уроків у хвилинах від півночі
+              public static final int[][] B = {{510, 550}, {560, 600}, {610, 650}, {670, 710}, {730, 770}, {780, 820}};
+              public static final String[] DAYS = {"Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця"};
+              public static final String[] AB = {"Пн", "Вт", "Ср", "Чт", "Пт"};
+              public static final String[][] S = {
+                  {"Українська мова", "Українська література", "Зарубіжна література", "Іноземна мова", "Алгебра", "Географія"},
+                  {"Геометрія", "Іноземна мова", "Українська мова", "Інтегрований курс", "Українська література", "Фізика"},
+                  {"Географія", "Геометрія", "Біологія", "Хімія", "Фізична культура", "Фізика"},
+                  {"Географія", "Геометрія", "Біологія", "Хімія", "Фізична культура", "Фізика"},
+                  {"Біологія", "Інформатика", "Мистецтво", "Алгебра", "Хімія", "Фізична культура"}
+              };
+
+              public static class Item {
+                  public int o, d, i;
+                  public String s;
+              }
+
+              public static String emoji(String s) {
+                  switch (s) {
+                      case "Українська мова": return "📝";
+                      case "Українська література": return "📖";
+                      case "Зарубіжна література": return "📚";
+                      case "Іноземна мова": return "🇬🇧";
+                      case "Алгебра": return "➗";
+                      case "Геометрія": return "📐";
+                      case "Географія": return "🌍";
+                      case "Біологія": return "🧬";
+                      case "Хімія": return "🧪";
+                      case "Фізика": return "⚛️";
+                      case "Фізична культура": return "🏃";
+                      case "Інформатика": return "💻";
+                      case "Мистецтво": return "🎨";
+                      case "Інтегрований курс": return "🏛️";
+                      default: return "📘";
+                  }
+              }
+
+              public static String f(int m) {
+                  return (m / 60) + ":" + String.format(Locale.US, "%02d", m % 60);
+              }
+
+              public static int weekday(Calendar n) {
+                  return (n.get(Calendar.DAY_OF_WEEK) + 5) % 7; // 0 = понеділок
+              }
+
+              public static int minutes(Calendar n) {
+                  return n.get(Calendar.HOUR_OF_DAY) * 60 + n.get(Calendar.MINUTE);
+              }
+
+              // Список майбутніх (і поточного) уроків
+              public static List<Item> queue(Calendar n) {
+                  int m = minutes(n);
+                  int w0 = weekday(n);
+                  List<Item> q = new ArrayList<>();
+                  for (int o = 0; o < 8; o++) {
+                      int d = (w0 + o) % 7;
+                      if (d > 4) continue;
+                      for (int i = 0; i < 6; i++) {
+                          if (o == 0 && B[i][1] <= m) continue;
+                          Item x = new Item();
+                          x.o = o; x.d = d; x.i = i; x.s = S[d][i];
+                          q.add(x);
+                      }
+                  }
+                  return q;
+              }
+
+              // Коли треба оновити віджет наступного разу
+              public static long nextBoundary(Calendar n) {
+                  int m = minutes(n);
+                  for (int i = 0; i < 6; i++) {
+                      for (int k = 0; k < 2; k++) {
+                          if (B[i][k] > m) {
+                              Calendar c = (Calendar) n.clone();
+                              c.set(Calendar.HOUR_OF_DAY, B[i][k] / 60);
+                              c.set(Calendar.MINUTE, B[i][k] % 60);
+                              c.set(Calendar.SECOND, 0);
+                              c.set(Calendar.MILLISECOND, 0);
+                              return c.getTimeInMillis();
+                          }
+                      }
+                  }
+                  Calendar c = (Calendar) n.clone();
+                  c.add(Calendar.DAY_OF_YEAR, 1);
+                  c.set(Calendar.HOUR_OF_DAY, 0);
+                  c.set(Calendar.MINUTE, 5);
+                  c.set(Calendar.SECOND, 0);
+                  c.set(Calendar.MILLISECOND, 0);
+                  return c.getTimeInMillis();
+              }
+          }
+          EOF_FILE
+          mkdir -p app/src/main/java/com/rozklad/app
+          cat > app/src/main/java/com/rozklad/app/RozkladWidget.java <<'EOF_FILE'
+          package com.rozklad.app;
+
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.widget.RemoteViews;
+
+          import java.util.Calendar;
+          import java.util.List;
+
+          public class RozkladWidget extends AppWidgetProvider {
+              static final String REFRESH = "com.rozklad.app.REFRESH";
+
+              @Override
+              public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+                  for (int id : ids) {
+                      m.updateAppWidget(id, build(c));
+                  }
+                  schedule(c);
+              }
+
+              @Override
+              public void onReceive(Context c, Intent i) {
+                  super.onReceive(c, i);
+                  if (REFRESH.equals(i.getAction())) {
+                      AppWidgetManager m = AppWidgetManager.getInstance(c);
+                      int[] ids = m.getAppWidgetIds(new ComponentName(c, RozkladWidget.class));
+                      onUpdate(c, m, ids);
+                  }
+              }
+
+              static void schedule(Context c) {
+                  AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+                  Intent in = new Intent(c, RozkladWidget.class).setAction(REFRESH);
+                  PendingIntent pi = PendingIntent.getBroadcast(c, 1, in,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  am.set(AlarmManager.RTC, Schedule.nextBoundary(Calendar.getInstance()), pi);
+              }
+
+              static RemoteViews build(Context c) {
+                  Calendar n = Calendar.getInstance();
+                  int m = Schedule.minutes(n);
+                  List<Schedule.Item> q = Schedule.queue(n);
+                  RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget);
+                  Schedule.Item x = q.get(0);
+                  boolean on = x.o == 0 && m >= Schedule.B[x.i][0];
+                  String lab = on ? "Сейчас" : x.o == 0 ? "Сегодня" : x.o == 1 ? "Завтра" : Schedule.DAYS[x.d];
+                  rv.setTextViewText(R.id.hdr, on ? "ТЕКУЩИЙ УРОК" : "СЛЕДУЮЩИЙ УРОК");
+                  rv.setTextViewText(R.id.ic, Schedule.emoji(x.s));
+                  rv.setTextViewText(R.id.nm, x.s);
+                  rv.setTextViewText(R.id.tm, Schedule.f(Schedule.B[x.i][0]) + " – " + Schedule.f(Schedule.B[x.i][1]));
+                  rv.setTextViewText(R.id.dy, lab);
+                  int[] names = {R.id.r1, R.id.r2, R.id.r3};
+                  int[] times = {R.id.r1t, R.id.r2t, R.id.r3t};
+                  for (int k = 0; k < 3; k++) {
+                      if (q.size() > k + 1) {
+                          Schedule.Item y = q.get(k + 1);
+                          String t = Schedule.f(Schedule.B[y.i][0]);
+                          if (y.o != x.o) t = Schedule.AB[y.d] + " " + t;
+                          rv.setTextViewText(names[k], Schedule.emoji(y.s) + " " + y.s);
+                          rv.setTextViewText(times[k], t);
+                      } else {
+                          rv.setTextViewText(names[k], "");
+                          rv.setTextViewText(times[k], "");
+                      }
+                  }
+                  PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                  rv.setOnClickPendingIntent(R.id.root, open);
+                  return rv;
+              }
+          }
+          EOF_FILE
+          mkdir -p app/src/main/java/com/rozklad/app
+          cat > app/src/main/java/com/rozklad/app/MainActivity.java <<'EOF_FILE'
+          package com.rozklad.app;
+
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+
+          import java.util.Calendar;
+
+          public class MainActivity extends Activity {
+              int dp(int v) {
+                  return (int) (v * getResources().getDisplayMetrics().density);
+              }
+
+              TextView tv(String t, int sp, String col, boolean bold) {
+                  TextView x = new TextView(this);
+                  x.setText(t);
+                  x.setTextSize(sp);
+                  x.setTextColor(Color.parseColor(col));
+                  if (bold) x.setTypeface(null, android.graphics.Typeface.BOLD);
+                  return x;
+              }
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  ScrollView sv = new ScrollView(this);
+                  sv.setBackgroundColor(Color.parseColor("#0F141C"));
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(dp(16), dp(40), dp(16), dp(24));
+                  sv.addView(root);
+                  root.addView(tv("Розклад уроків", 24, "#4FC3F7", true));
+                  root.addView(tv("Віджет: утримуй робочий стіл → Віджети → Розклад", 13, "#9CA3AF", false));
+                  int today = Schedule.weekday(Calendar.getInstance());
+                  for (int d = 0; d < 5; d++) {
+                      TextView h = tv(Schedule.DAYS[d], 18, d == today ? "#FFD54F" : "#FFFFFF", true);
+                      h.setPadding(0, dp(18), 0, dp(4));
+                      root.addView(h);
+                      for (int i = 0; i < 6; i++) {
+                          String line = (i + 1) + ".  " + Schedule.f(Schedule.B[i][0]) + "–" + Schedule.f(Schedule.B[i][1])
+                                  + "   " + Schedule.S[d][i];
+                          root.addView(tv(line, 15, "#D1D5DB", false));
+                      }
+                  }
+                  setContentView(sv);
+              }
+          }
+          EOF_FILE
+      - name: Build
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rozklad-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
